@@ -13,7 +13,7 @@ const {
 // RENDER WEB SERVER
 const server = http.createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/plain" });
-  res.end("🔴 CLUTCHWARE VOUCH BOT IS RUNNING!");
+  res.end("💜 CLUTCHWARE VOUCH BOT IS RUNNING!");
 });
 
 server.listen(process.env.PORT || 3000, () => {
@@ -67,7 +67,7 @@ const commands = [
 ];
 
 client.once("ready", async () => {
-  console.log(`🔴 ${client.user.tag} is online!`);
+  console.log(`💜 ${client.user.tag} is online!`);
 
   try {
     const rest = new REST({ version: "10" })
@@ -124,8 +124,8 @@ client.on("interactionCreate", async interaction => {
       saveData(data);
 
       const embed = new EmbedBuilder()
-        .setColor("#e60000")
-        .setTitle("🔴 NEW CLUTCHWARE VOUCH")
+        .setColor("#8b5cf6")
+        .setTitle("💜 NEW CLUTCHWARE VOUCH")
         .setDescription(
           `**Member:** ${user}\n` +
           `**Vouched by:** ${interaction.user}\n` +
@@ -145,8 +145,8 @@ client.on("interactionCreate", async interaction => {
       const count = (data[key] || []).length;
 
       const embed = new EmbedBuilder()
-        .setColor("#e60000")
-        .setTitle("🔴 CLUTCHWARE VOUCHES")
+        .setColor("#8b5cf6")
+        .setTitle("💜 CLUTCHWARE VOUCHES")
         .setDescription(`${user} has **${count}** vouches.`)
         .setTimestamp();
 
@@ -172,7 +172,7 @@ client.on("interactionCreate", async interaction => {
         : "No vouches yet!";
 
       const embed = new EmbedBuilder()
-        .setColor("#e60000")
+        .setColor("#8b5cf6")
         .setTitle("🏆 CLUTCHWARE LEADERBOARD")
         .setDescription(description)
         .setTimestamp();
