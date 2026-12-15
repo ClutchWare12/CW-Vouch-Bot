@@ -80,7 +80,14 @@ const commands = [
     .setDescription("Remove a vouch from a member (staff only)")
     .addUserOption(option => option.setName("user").setDescription("Member whose vouch should be removed").setRequired(true))
     .addUserOption(option => option.setName("author").setDescription("Person who gave the vouch").setRequired(true))
-    .setDefaultMemberPermissions(32)
+    .setDefaultMemberPermissions(32),
+  new SlashCommandBuilder()
+    .setName("user-reputation")
+    .setDescription("View a member's ClutchWare reputation summary")
+    .addUserOption(option => option.setName("user").setDescription("Member to inspect").setRequired(true)),
+  new SlashCommandBuilder()
+    .setName("top-vouched")
+    .setDescription("View the top vouched ClutchWare members")
 ];
 
 client.once("ready", async () => {
@@ -180,6 +187,21 @@ client.on("interactionCreate", async interaction => {
       return interaction.reply({ embeds: [embed], ephemeral: true });
     }
 
+    if (interaction.commandName === "user-reputation") {
+      const user = interaction.options.getUser("user", true);
+      const entries = data[`${interaction.guildId}_${user.id}`] || [];
+      const latest = entries.length ? entries[entries.length - 1] : null;
+      const embed = new EmbedBuilder().setColor("#8b5cf6").setTitle("💜 CLUTCHWARE USER REPUTATION")
+        .setThumbnail(user.displayAvatarURL({ size: 256 }))
+        .addFields(
+          { name: "Member", value: user.tag, inline: true },
+          { name: "Total vouches", value: String(entries.length), inline: true },
+          { name: "Reputation", value: entries.length >= 10 ? "Highly vouched" : entries.length >= 5 ? "Well vouched" : entries.length >= 1 ? "Vouched" : "Not yet vouched", inline: true },
+          { name: "Latest vouch", value: latest ? String(latest.reason || "No reason supplied").slice(0, 1024) : "No vouches recorded" }
+        ).setTimestamp();
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
     if (interaction.commandName === "vouch-stats") {
       const prefix = `${interaction.guildId}_`;
       const entries = Object.entries(data).filter(([key]) => key.startsWith(prefix));
@@ -209,7 +231,7 @@ client.on("interactionCreate", async interaction => {
       return interaction.reply({ content: `💜 Removed the vouch from ${author} for ${user}.`, ephemeral: true });
     }
 
-    if (interaction.commandName === "leaderboard") {
+    if (["leaderboard", "top-vouched"].includes(interaction.commandName)) {
       const results = Object.entries(data)
         .filter(([key]) =>
           key.startsWith(`${interaction.guildId}_`)
