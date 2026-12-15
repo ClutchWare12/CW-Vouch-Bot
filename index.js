@@ -12,8 +12,12 @@ const {
 
 // RENDER WEB SERVER
 const server = http.createServer((req, res) => {
-  res.writeHead(200, { "Content-Type": "text/plain" });
-  res.end("💜 CLUTCHWARE VOUCH BOT IS RUNNING!");
+  if (req.url === "/health") {
+    res.writeHead(client.isReady() ? 200 : 503, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+    return res.end(JSON.stringify({ ok: client.isReady(), service: "cw-vouch-bot", discord: client.isReady() ? "connected" : "connecting" }));
+  }
+  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+  res.end("<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>ClutchWare Vouch</title></head><body style=\"margin:0;background:#08050e;color:#eee;font:600 16px system-ui;display:grid;min-height:100vh;place-items:center\"><main style=\"text-align:center;padding:32px;border:1px solid #8b5cf6;border-radius:20px;background:#100b19;box-shadow:0 0 60px #8b5cf633\"><div style=\"font-size:42px;color:#a78bfa\">CW</div><h1 style=\"color:#c4b5fd\">CLUTCHWARE VOUCH</h1><p>Community reputation system</p><p style=\"color:#a78bfa\">💜 Bot service online</p></main></body></html>");
 });
 
 server.listen(process.env.PORT || 3000, () => {
