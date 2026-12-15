@@ -85,9 +85,12 @@ const commands = [
     .setName("user-reputation")
     .setDescription("View a member's ClutchWare reputation summary")
     .addUserOption(option => option.setName("user").setDescription("Member to inspect").setRequired(true)),
-  new SlashCommandBuilder()
-    .setName("top-vouched")
-    .setDescription("View the top vouched ClutchWare members")
+  new SlashCommandBuilder().setName("top-vouched").setDescription("View the top vouched ClutchWare members"),
+  new SlashCommandBuilder().setName("vouch-check").setDescription("Check a member's vouch count").addUserOption(o => o.setName("user").setDescription("Member to check").setRequired(true)),
+  new SlashCommandBuilder().setName("vouch-edit").setDescription("Edit a vouch reason (staff only)").addUserOption(o => o.setName("user").setDescription("Vouched member").setRequired(true)).addUserOption(o => o.setName("author").setDescription("Original voucher").setRequired(true)).addStringOption(o => o.setName("reason").setDescription("Updated reason").setRequired(true).setMaxLength(300)).setDefaultMemberPermissions(32),
+  new SlashCommandBuilder().setName("vouch-export").setDescription("Export this server's vouches (staff only)").setDefaultMemberPermissions(32),
+  new SlashCommandBuilder().setName("vouch-report").setDescription("Show a reputation report for this server"),
+  new SlashCommandBuilder().setName("vouch-settings").setDescription("Show how ClutchWare vouches are configured")
 ];
 
 client.once("ready", async () => {
@@ -229,6 +232,52 @@ client.on("interactionCreate", async interaction => {
       if (list.length) data[key] = list; else delete data[key];
       saveData(data);
       return interaction.reply({ content: `💜 Removed the vouch from ${author} for ${user}.`, ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-check") {
+      const user = interaction.options.getUser("user", true);
+      const count = (data[`${interaction.guildId}_${user.id}`] || []).length;
+      return interaction.reply({ content: `💜 ${user} has **${count}** verified community vouch(es).`, ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-edit") {
+      if (!interaction.memberPermissions?.has("ManageGuild")) return interaction.reply({ content: "Manage Server permission is required.", ephemeral: true });
+      const user = interaction.options.getUser("user", true), author = interaction.options.getUser("author", true);
+      const list = data[`${interaction.guildId}_${user.id}`] || [];
+      const entry = list.find(v => v.author === author.id);
+      if (!entry) return interaction.reply({ content: "No matching vouch was found.", ephemeral: true });
+      entry.reason = interaction.options.getString("reason", true);
+      entry.editedAt = new Date().toISOString();
+      saveData(data);
+      return interaction.reply({ content: `💜 Updated ${author}'s vouch for ${user}.`, ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-export") {
+      if (!interaction.memberPermissions?.has("ManageGuild")) return interaction.reply({ content: "Manage Server permission is required.", ephemeral: true });
+      const prefix = `${interaction.guildId}_`;
+      const rows = Object.entries(data).filter(([key]) => key.startsWith(prefix)).flatMap(([key, list]) => list.map(v => ({ memberId: key.slice(prefix.length), authorId: v.author, reason: v.reason, date: v.date })));
+      const csv = ["member_id,author_id,reason,date", ...rows.map(v => [v.memberId,v.authorId,JSON.stringify(v.reason || ""),v.date].join(","))].join("\n");
+      return interaction.reply({ files: [{ attachment: Buffer.from(csv, "utf8"), name: "clutchware-vouches.csv" }], ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-report") {
+      const prefix = `${interaction.guildId}_`;
+      const rows = Object.entries(data).filter(([key]) => key.startsWith(prefix));
+      const all = rows.flatMap(([, list]) => list);
+      const oldest = all.map(v => new Date(v.date).getTime()).filter(Number.isFinite).sort((a,b)=>a-b)[0];
+      const embed = new EmbedBuilder().setColor("#8b5cf6").setTitle("📊 CLUTCHWARE REPUTATION REPORT")
+        .addFields(
+          { name: "Total vouches", value: String(all.length), inline: true },
+          { name: "Members vouched", value: String(rows.filter(([,list])=>list.length).length), inline: true },
+          { name: "Unique vouchers", value: String(new Set(all.map(v=>v.author)).size), inline: true },
+          { name: "First recorded vouch", value: oldest ? `<t:${Math.floor(oldest/1000)}:D>` : "No data", inline: true }
+        ).setFooter({ text: "ClutchWare • Reputation data stored by the bot" }).setTimestamp();
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-settings") {
+      return interaction.reply({ ephemeral: true, embeds: [new EmbedBuilder().setColor("#8b5cf6").setTitle("⚙️ CLUTCHWARE VOUCH SETTINGS")
+        .setDescription("• One vouch per author for each member\n• Self-vouches and bot vouches are blocked\n• Staff can edit or remove vouches\n• Data is stored in the bot's local vouches.json file\n\n**Hosting note:** use a persistent disk/volume on Render so records survive redeploys.") ] });
     }
 
     if (["leaderboard", "top-vouched"].includes(interaction.commandName)) {
