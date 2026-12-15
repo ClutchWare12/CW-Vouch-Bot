@@ -67,7 +67,20 @@ const commands = [
 
   new SlashCommandBuilder()
     .setName("leaderboard")
-    .setDescription("View the top vouched members")
+    .setDescription("View the top vouched members"),
+  new SlashCommandBuilder()
+    .setName("vouch-history")
+    .setDescription("View recent vouches for a member")
+    .addUserOption(option => option.setName("user").setDescription("Member to inspect").setRequired(true)),
+  new SlashCommandBuilder()
+    .setName("vouch-stats")
+    .setDescription("View ClutchWare vouch statistics"),
+  new SlashCommandBuilder()
+    .setName("vouch-remove")
+    .setDescription("Remove a vouch from a member (staff only)")
+    .addUserOption(option => option.setName("user").setDescription("Member whose vouch should be removed").setRequired(true))
+    .addUserOption(option => option.setName("author").setDescription("Person who gave the vouch").setRequired(true))
+    .setDefaultMemberPermissions(32)
 ];
 
 client.once("ready", async () => {
@@ -155,6 +168,45 @@ client.on("interactionCreate", async interaction => {
         .setTimestamp();
 
       return interaction.reply({ embeds: [embed] });
+    }
+
+    if (interaction.commandName === "vouch-history") {
+      const user = interaction.options.getUser("user", true);
+      const entries = (data[`${interaction.guildId}_${user.id}`] || []).slice(-10).reverse();
+      const description = entries.length
+        ? entries.map((v, index) => `**${index + 1}.** <@${v.author}> — ${String(v.reason || "No reason supplied").slice(0, 180)}\n<t:${Math.floor(new Date(v.date).getTime() / 1000)}:R>`).join("\n\n")
+        : "No vouches have been recorded for this member.";
+      const embed = new EmbedBuilder().setColor("#8b5cf6").setTitle("💜 VOUCH HISTORY • " + user.tag).setDescription(description).setTimestamp();
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-stats") {
+      const prefix = `${interaction.guildId}_`;
+      const entries = Object.entries(data).filter(([key]) => key.startsWith(prefix));
+      const total = entries.reduce((sum, [, list]) => sum + list.length, 0);
+      const members = entries.filter(([, list]) => list.length > 0).length;
+      const uniqueVouchers = new Set(entries.flatMap(([, list]) => list.map(v => v.author))).size;
+      const embed = new EmbedBuilder().setColor("#8b5cf6").setTitle("📊 CLUTCHWARE VOUCH STATISTICS")
+        .addFields(
+          { name: "Total vouches", value: String(total), inline: true },
+          { name: "Members vouched", value: String(members), inline: true },
+          { name: "Unique vouchers", value: String(uniqueVouchers), inline: true }
+        ).setTimestamp();
+      return interaction.reply({ embeds: [embed], ephemeral: true });
+    }
+
+    if (interaction.commandName === "vouch-remove") {
+      if (!interaction.memberPermissions?.has("ManageGuild")) return interaction.reply({ content: "Manage Server permission is required.", ephemeral: true });
+      const user = interaction.options.getUser("user", true);
+      const author = interaction.options.getUser("author", true);
+      const key = `${interaction.guildId}_${user.id}`;
+      const list = data[key] || [];
+      const index = list.findIndex(v => v.author === author.id);
+      if (index < 0) return interaction.reply({ content: "No vouch from that member was found for the selected user.", ephemeral: true });
+      list.splice(index, 1);
+      if (list.length) data[key] = list; else delete data[key];
+      saveData(data);
+      return interaction.reply({ content: `💜 Removed the vouch from ${author} for ${user}.`, ephemeral: true });
     }
 
     if (interaction.commandName === "leaderboard") {
