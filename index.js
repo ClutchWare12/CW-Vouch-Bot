@@ -329,15 +329,18 @@ client.login(process.env.TOKEN).catch(error => {
   process.exit(1);
 });
 
-/* CW website bridge: outbound only; existing bot hosting remains unchanged. */
-if(process.env.CW_BRIDGE_SECRET && process.env.CW_BRIDGE_URL){
- const cwHeartbeat=async()=>{
-  try{
-   const base=new URL(process.env.CW_BRIDGE_URL);
-   if(base.protocol!=="https:")return;
-   await fetch(new URL("/api/bots/vouch/heartbeat",base),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.CW_BRIDGE_SECRET},body:JSON.stringify({ready:client.isReady(),guild:process.env.GUILD_ID,tag:client.user?.tag||""}),signal:AbortSignal.timeout(10000)});
-  }catch{}
- };
- client.once("clientReady",cwHeartbeat);
- setInterval(cwHeartbeat,60000).unref();
+
+/* CW website bridge */
+if(process.env.CW_BRIDGE_SECRET&&process.env.CW_BRIDGE_URL){
+ let busy=false;
+ async function cwAction(job){const {action,args}=job;if(action==="list"){const data=loadData();return data[process.env.GUILD_ID]||{}}
+ throw Error("Unsupported action");}
+ async function cwHeartbeat(){if(busy)return;busy=true;try{
+ const base=new URL(process.env.CW_BRIDGE_URL);if(base.protocol!=="https:")return;
+ const post=(path,body)=>fetch(new URL(path,base),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.CW_BRIDGE_SECRET},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+ const response=await post("/api/bots/vouch/heartbeat",{ready:client.isReady(),guild:process.env.GUILD_ID,tag:client.user?.tag||""});
+ if(!response.ok){console.warn("[CW Bridge] HTTP "+response.status);return}
+ const {job}=await response.json();if(job&&client.isReady()){let result,ok=true;try{result=await cwAction(job)}catch(e){ok=false;result={error:String(e.message).slice(0,300)}}if(JSON.stringify(result||null).length>60000){ok=false;result={error:"Result too large"}}await post("/api/bots/vouch/result",{id:job.id,ok,result});}
+ }catch(e){console.warn("[CW Bridge]",e.name)}finally{busy=false}}
+ client.once("clientReady",cwHeartbeat);setInterval(cwHeartbeat,15000).unref();
 }
