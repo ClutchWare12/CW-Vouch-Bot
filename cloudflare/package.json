@@ -1,0 +1,1 @@
+{"type":"module","private":true,"dependencies":{"@discordjs/builders":"^1.16.0","@discordjs/collection":"^2.1.1","discord-api-types":"^0.38.65"}}
